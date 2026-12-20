@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+pydantic
+pandas
+mangum
+python-multipart
+pytest>=7,<9
+httpx
+# Optional for compatible Linux/AWS environments (enable with SEATING_OPTIMIZER_BACKEND=ortools):
+# ortools

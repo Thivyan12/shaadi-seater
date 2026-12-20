@@ -1,0 +1,238 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ENUMS
+
+enum ArrangementType {
+  ROW
+  TABLE
+}
+
+enum PlanStatus {
+  DRAFT
+  GENERATED
+  APPROVED
+  ARCHIVED
+}
+
+enum Priority {
+  HIGH
+  MEDIUM
+}
+
+enum RsvpStatus {
+  ACCEPTED
+  DECLINED
+  PENDING
+}
+
+enum UnitType {
+  ROW
+  TABLE
+}
+
+enum AccessibilitySource {
+  DEFAULT
+  ORGANISER
+}
+
+enum SeatType {
+  WARM
+  COLD
+  UNKNOWN
+}
+
+enum ZoneSource {
+  ORGANISER_SELECTED
+  NONE
+}
+
+enum SeparationScope {
+  ROW
+  TABLE
+}
+
+enum RuleStrength {
+  HARD
+}
+
+enum AssignmentSource {
+  AUTO
+  MANUAL
+}
+
+enum UploadStatus {
+  PENDING
+  COMPLETED
+  FAILED
+}
+
+enum StorageProvider {
+  LOCAL
+  S3
+}
+
+// 1. SEATING PLANS
+
+model SeatingPlan {
+  planId                    Int                 @id @default(autoincrement()) @map("plan_id")
+  planName                  String              @map("plan_name")
+  planNo                    String              @unique @map("plan_no")
+  totalGuests               Int                 @default(0) @map("total_guests")
+  arrangementType           ArrangementType     @map("arrangement_type")
+  unitCount                 Int                 @map("unit_count")
+  seatsPerUnit              Int                 @map("seats_per_unit")
+  totalCapacity             Int                 @map("total_capacity")
+  sectionCount              Int                 @default(1) @map("section_count")
+  accessibilityConfigSource AccessibilitySource @default(DEFAULT) @map("accessibility_config_source")
+  status                    PlanStatus          @default(DRAFT)
+  createdAt                 DateTime            @default(now()) @map("created_at")
+  updatedAt                 DateTime            @updatedAt @map("updated_at")
+
+  guests          Guest[]
+  venueUnits      VenueUnit[]
+  separatedGroups SeparatedGroup[]
+  uploadedFiles   UploadedFile[]
+  assignments     SeatAssignment[]
+
+  @@map("seating_plans")
+}
+
+// 2. GUESTS
+
+model Guest {
+  guestId               Int        @id @default(autoincrement()) @map("guest_id")
+  planId                Int        @map("plan_id")
+  name                  String
+  groupId               String?    @map("group_id")
+  age                   Int?
+  priority              Priority   @default(MEDIUM)
+  rsvpStatus            RsvpStatus @default(ACCEPTED) @map("rsvp_status")
+  mobileNumber          String?    @map("mobile_number")
+  accessibilityRequired Boolean    @default(false) @map("accessibility_required")
+  warmSeatRequirement   Boolean    @default(false) @map("warm_seat_requirement")
+  createdAt             DateTime   @default(now()) @map("created_at")
+  updatedAt             DateTime   @updatedAt @map("updated_at")
+
+  plan        SeatingPlan      @relation(fields: [planId], references: [planId], onDelete: Cascade)
+  assignments SeatAssignment[]
+
+  @@index([planId])
+  @@index([groupId])
+  @@map("guests")
+}
+
+// 3. VENUE UNITS
+
+model VenueUnit {
+  unitId        Int      @id @default(autoincrement()) @map("unit_id")
+  planId        Int      @map("plan_id")
+  unitType      UnitType @map("unit_type")
+  unitNumber    Int      @map("unit_number")
+  capacity      Int
+  frontRank     Int      @default(0) @map("front_rank")
+  sectionNumber Int      @default(1) @map("section_number")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  plan  SeatingPlan @relation(fields: [planId], references: [planId], onDelete: Cascade)
+  seats Seat[]
+
+  @@unique([planId, unitNumber])
+  @@index([planId])
+  @@map("venue_units")
+}
+
+// 4. SEATS
+
+model Seat {
+  seatId              Int                 @id @default(autoincrement()) @map("seat_id")
+  unitId              Int                 @map("unit_id")
+  seatNumber          Int                 @map("seat_number")
+  positionX           Float?              @map("position_x")
+  positionY           Float?              @map("position_y")
+  isAccessible        Boolean             @default(false) @map("is_accessible")
+  accessibilitySource AccessibilitySource @default(DEFAULT) @map("accessibility_source")
+  seatType            SeatType            @default(UNKNOWN) @map("seat_type")
+  zoneSource          ZoneSource          @default(NONE) @map("zone_source")
+  createdAt           DateTime            @default(now()) @map("created_at")
+  updatedAt           DateTime            @updatedAt @map("updated_at")
+
+  unit        VenueUnit        @relation(fields: [unitId], references: [unitId], onDelete: Cascade)
+  assignments SeatAssignment[]
+
+  @@unique([unitId, seatNumber])
+  @@index([unitId])
+  @@map("seats")
+}
+
+// 5. SEPARATED GROUPS
+
+model SeparatedGroup {
+  ruleId          Int             @id @default(autoincrement()) @map("rule_id")
+  planId          Int             @map("plan_id")
+  g1Id            String          @map("g1_id")
+  g2Id            String          @map("g2_id")
+  separationScope SeparationScope @map("separation_scope")
+  ruleStrength    RuleStrength    @default(HARD) @map("rule_strength")
+  createdAt       DateTime        @default(now()) @map("created_at")
+  updatedAt       DateTime        @updatedAt @map("updated_at")
+
+  plan SeatingPlan @relation(fields: [planId], references: [planId], onDelete: Cascade)
+
+  @@unique([planId, g1Id, g2Id])
+  @@index([planId])
+  @@map("separated_groups")
+}
+
+// 6. UPLOADED FILES
+// Supports private Amazon S3 storage (default when configured) and local storage.
+
+model UploadedFile {
+  fileId            Int             @id @default(autoincrement()) @map("file_id")
+  planId            Int             @map("plan_id")
+  fileType          String          @map("file_type")
+  storageProvider   StorageProvider @default(LOCAL) @map("storage_provider")
+  storageKey        String          @map("storage_key")
+  originalFilename  String          @map("original_filename")
+  uploadStatus      UploadStatus    @default(PENDING) @map("upload_status")
+  rowCount          Int             @default(0) @map("row_count")
+  validationSummary Json?           @map("validation_summary")
+  uploadedAt        DateTime        @default(now()) @map("uploaded_at")
+
+  plan SeatingPlan @relation(fields: [planId], references: [planId], onDelete: Cascade)
+
+  @@index([planId])
+  @@map("uploaded_files")
+}
+
+// 7. SEAT ASSIGNMENTS
+// One current assignment per guest and per seat.
+// Historical assignment tracking can be added later.
+
+model SeatAssignment {
+  assignmentId     Int              @id @default(autoincrement()) @map("assignment_id")
+  planId           Int              @map("plan_id")
+  guestId          Int              @map("guest_id")
+  seatId           Int              @map("seat_id")
+  assignmentSource AssignmentSource @default(AUTO) @map("assignment_source")
+  isLocked         Boolean          @default(false) @map("is_locked")
+  createdAt        DateTime         @default(now()) @map("created_at")
+  updatedAt        DateTime         @updatedAt @map("updated_at")
+
+  plan  SeatingPlan @relation(fields: [planId], references: [planId], onDelete: Cascade)
+  guest Guest       @relation(fields: [guestId], references: [guestId], onDelete: Cascade)
+  seat  Seat        @relation(fields: [seatId], references: [seatId], onDelete: Cascade)
+
+  @@unique([guestId])
+  @@unique([seatId])
+  @@index([planId])
+  @@map("seat_assignments")
+}

@@ -1,0 +1,120 @@
+generator client { provider = "prisma-client-js" }
+datasource db { provider = "postgresql"
+  url = env("DATABASE_URL") }
+
+enum ArrangementType { ROW TABLE }
+enum PlanStatus { DRAFT GENERATED APPROVED ARCHIVED }
+enum ConfigSource { DEFAULT ORGANISER }
+enum Priority { HIGH MEDIUM }
+enum SeatType { WARM COLD UNKNOWN }
+enum ZoneSource { ORGANISER_SELECTED NONE }
+enum AssignmentSource { AUTO MANUAL }
+
+model SeatingPlan {
+  plan_id Int @id @default(autoincrement())
+  plan_name String
+  plan_no String @unique
+  total_guests Int
+  arrangement_type ArrangementType
+  unit_count Int
+  seats_per_unit Int
+  total_capacity Int
+  section_count Int @default(1)
+  accessibility_config_source ConfigSource @default(DEFAULT)
+  separation_distance_used Int @default(5) // extra: lets manual edits/approval validate at the distance the optimizer actually used
+  status PlanStatus @default(DRAFT)
+  approved_at DateTime?
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+  guests Guest[]
+  venue_units VenueUnit[]
+  separated_groups SeparatedGroup[]
+  uploaded_files UploadedFile[]
+  seat_assignments SeatAssignment[]
+  @@map("seating_plans")
+}
+model Guest {
+  guest_id Int @id @default(autoincrement())
+  plan_id Int
+  name String
+  group_id String
+  age Int
+  priority Priority @default(MEDIUM)
+  mobile_number String?
+  accessibility_required Boolean @default(false)
+  warm_seat_requirement Boolean @default(false)
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+  plan SeatingPlan @relation(fields: [plan_id], references: [plan_id], onDelete: Cascade)
+  assignment SeatAssignment?
+  @@index([plan_id])
+  @@map("guests")
+}
+model VenueUnit {
+  unit_id Int @id @default(autoincrement())
+  plan_id Int
+  unit_type ArrangementType
+  unit_number Int
+  capacity Int
+  front_rank Int
+  section_number Int
+  plan SeatingPlan @relation(fields: [plan_id], references: [plan_id], onDelete: Cascade)
+  seats Seat[]
+  @@unique([plan_id, unit_number])
+  @@map("venue_units")
+}
+model Seat {
+  seat_id Int @id @default(autoincrement())
+  unit_id Int
+  seat_number Int
+  position_x Int?
+  position_y Int?
+  is_accessible Boolean @default(false)
+  accessibility_source ConfigSource @default(DEFAULT)
+  seat_type SeatType @default(UNKNOWN)
+  zone_source ZoneSource @default(NONE)
+  unit VenueUnit @relation(fields: [unit_id], references: [unit_id], onDelete: Cascade)
+  assignment SeatAssignment?
+  @@unique([unit_id, seat_number])
+  @@map("seats")
+}
+model SeparatedGroup {
+  rule_id Int @id @default(autoincrement())
+  plan_id Int
+  g1_id String
+  g2_id String
+  separation_scope ArrangementType
+  rule_strength String @default("HARD")
+  plan SeatingPlan @relation(fields: [plan_id], references: [plan_id], onDelete: Cascade)
+  @@unique([plan_id, g1_id, g2_id])
+  @@map("separated_groups")
+}
+model UploadedFile {
+  file_id Int @id @default(autoincrement())
+  plan_id Int
+  file_type String
+  storage_provider String @default("LOCAL")
+  storage_key String
+  original_filename String
+  upload_status String
+  row_count Int
+  validation_summary Json?
+  uploaded_at DateTime @default(now())
+  plan SeatingPlan @relation(fields: [plan_id], references: [plan_id], onDelete: Cascade)
+  @@map("uploaded_files")
+}
+model SeatAssignment {
+  assignment_id Int @id @default(autoincrement())
+  plan_id Int
+  guest_id Int @unique
+  seat_id Int @unique
+  assignment_source AssignmentSource @default(AUTO)
+  is_locked Boolean @default(false)
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+  plan SeatingPlan @relation(fields: [plan_id], references: [plan_id], onDelete: Cascade)
+  guest Guest @relation(fields: [guest_id], references: [guest_id], onDelete: Cascade)
+  seat Seat @relation(fields: [seat_id], references: [seat_id], onDelete: Cascade)
+  @@index([plan_id])
+  @@map("seat_assignments")
+}
