@@ -155,3 +155,29 @@ cd optimizer
 2. **Python Optimizer (AWS ECS Fargate or App Runner / Lambda Container)**: Containerize `optimizer/` (`uvicorn app.main:app --host 0.0.0.0 --port 8000`) inside the VPC so only the Express API can reach it.
 3. **Express API (AWS ECS Fargate / App Runner / EC2)**: Build with `npm run build` and run `npm start`. Set `DATABASE_URL`, `OPTIMIZER_URL`, `CORS_ORIGINS` (your CloudFront/Amplify domain), and `NODE_ENV=production`.
 4. **React Frontend (AWS Amplify Hosting or S3 + CloudFront)**: Build `frontend/` with `VITE_API_URL` pointing to the HTTPS Express API domain; deploy `frontend/dist/`.
+
+
+
+## 🛠️ Tech Stack
+
+### Frontend
+![React](https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
+![Vite](https://img.shields.io/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
+
+### Backend
+![Node.js](https://img.shields.io/badge/Node.js-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)
+![Express.js](https://img.shields.io/badge/Express.js-000000?style=for-the-badge&logo=express&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white)
+
+### Database & ORM
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)
+![Prisma](https://img.shields.io/badge/Prisma-2D3748?style=for-the-badge&logo=prisma&logoColor=white)
+
+### Optimization Engine
+![Google OR-Tools](https://img.shields.io/badge/Google_OR--Tools-4285F4?style=for-the-badge&logo=google&logoColor=white)
+
+### Infrastructure & Tools
+![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)
+![Git](https://img.shields.io/badge/Git-F05032?style=for-the-badge&logo=git&logoColor=white)
+![GitHub](https://img.shields.io/badge/GitHub-181717?style=for-the-badge&logo=github&logoColor=white)
