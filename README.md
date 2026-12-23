@@ -8,13 +8,24 @@ Instead of manually organizing hundreds of guests, the platform uses **Google OR
 
 ---
 
+## 📑 Table of Contents
+
+- [Live Demo & Screenshots](#-live-demo--screenshots)
+- [Features](#-features)
+- [Tech Stack](#-tech-stack)
+- [System Architecture](#-system-architecture)
+- [Installation & Setup](#-installation--setup)
+- [Testing & Validation](#-testing--validation)
+
+---
+
 ## 1. Live Demo & Screenshots
 
 🚧 **Live Demo:** Coming Soon
 
 ### Application Preview
 
-<!-- Add your application screenshots here -->
+<!-- Add application screenshots here -->
 
 | Dashboard | Wedding Plan Creation |
 |:---:|:---:|
@@ -79,6 +90,7 @@ Instead of manually organizing hundreds of guests, the platform uses **Google OR
 ## 3. Tech Stack
 
 ### Frontend
+
 <p>
   <img src="https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB" />
   <img src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white" />
@@ -87,6 +99,7 @@ Instead of manually organizing hundreds of guests, the platform uses **Google OR
 </p>
 
 ### Backend
+
 <p>
   <img src="https://img.shields.io/badge/Node.js-339933?style=for-the-badge&logo=nodedotjs&logoColor=white" />
   <img src="https://img.shields.io/badge/Express.js-000000?style=for-the-badge&logo=express&logoColor=white" />
@@ -95,17 +108,20 @@ Instead of manually organizing hundreds of guests, the platform uses **Google OR
 </p>
 
 ### Database & ORM
+
 <p>
   <img src="https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" />
   <img src="https://img.shields.io/badge/Prisma-2D3748?style=for-the-badge&logo=prisma&logoColor=white" />
 </p>
 
 ### Optimization Engine
+
 <p>
   <img src="https://img.shields.io/badge/Google_OR--Tools-4285F4?style=for-the-badge&logo=google&logoColor=white" />
 </p>
 
 ### Development & Infrastructure
+
 <p>
   <img src="https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white" />
   <img src="https://img.shields.io/badge/Git-F05032?style=for-the-badge&logo=git&logoColor=white" />
@@ -116,93 +132,30 @@ Instead of manually organizing hundreds of guests, the platform uses **Google OR
 
 ## 4. System Architecture
 
-The application follows a modular architecture consisting of three independent services.
+The application follows a modular architecture consisting of three independent services and a centralized database.
 
 - **Frontend:** React application responsible for user interactions, venue configuration, guest management, and seating visualization.
 - **Backend API:** Express.js handles business logic, validation, database operations, and communication between services.
-- **Optimization Service:** Python FastAPI exposes a stateless optimization endpoint powered by Google OR-Tools CP-SAT.
+- **Optimization Service:** Python FastAPI exposes an optimization endpoint powered by Google OR-Tools CP-SAT.
 - **Database:** PostgreSQL stores wedding plans, guests, venue configurations, seating assignments, and constraints.
 
 ### Architecture Diagram
 
 ```mermaid
-flowchart TB
-    U[Organizer]
+flowchart LR
+    A["Organizer"] --> B["Frontend<br/>React + TypeScript"]
 
-    subgraph Frontend["Frontend - React + Vite + TypeScript"]
-        UI[User Interface]
-        VM[Venue & Guest Management]
-        SV[Seating Visualization]
-    end
+    B <-->|"REST API"| C["Backend<br/>Node.js + Express"]
 
-    subgraph Backend["Backend - Node.js + Express"]
-        API[REST API]
-        BL[Business Logic & Validation]
-        ORM[Prisma ORM]
-    end
+    C <-->|"Prisma ORM"| D[("PostgreSQL")]
 
-    subgraph Database["PostgreSQL"]
-        DB[(Database)]
-        PLANS[Wedding Plans]
-        GUESTS[Guests & Relationships]
-        SEATS[Venue Units & Seats]
-        RULES[Seating Constraints]
-        ASSIGN[Seat Assignments]
-    end
+    C -->|"Optimization Request"| E["Optimization Service<br/>Python + FastAPI"]
 
-    subgraph Optimizer["Optimization Service - Python"]
-        FAST[FastAPI]
-        CP[Google OR-Tools CP-SAT]
-        RESULT[Optimized Seating Plan]
-    end
+    E --> F["Google OR-Tools<br/>CP-SAT Solver"]
 
-    U --> UI
-    UI --> VM
-    UI --> SV
-    UI <-->|HTTP / JSON| API
+    F -->|"Optimized Assignments"| C
 
-    API --> BL
-    BL --> ORM
-    ORM <--> DB
-
-    DB --- PLANS
-    DB --- GUESTS
-    DB --- SEATS
-    DB --- RULES
-    DB --- ASSIGN
-
-    BL -->|Optimization Request| FAST
-    FAST --> CP
-    CP --> RESULT
-    RESULT -->|Optimization Result| BL
-    BL --> ORM
-```
-
-### Optimization Workflow
-
-```mermaid
-flowchart TD
-    A[Guest Information & Venue Configuration]
-    B[Define Seating Preferences & Constraints]
-    C[Validate Seating Feasibility]
-    D[Send Optimization Request]
-    E[OR-Tools CP-SAT Solver]
-    F[Generate Optimized Assignments]
-    G[Validate Optimization Results]
-    H[Review & Modify Assignments]
-    I[Approve Seating Plan]
-    J[Export Seating Arrangement]
-
-    A --> B
-    B --> C
-    C -->|Valid| D
-    C -->|Invalid| B
-    D --> E
-    E --> F
-    F --> G
-    G --> H
-    H --> I
-    I --> J
+    C -->|"API Response"| B
 ```
 
 ---
@@ -245,6 +198,7 @@ Navigate to the backend directory.
 
 ```bash
 cd backend
+
 npm install
 ```
 
@@ -270,7 +224,7 @@ npx prisma generate
 npx prisma migrate deploy
 ```
 
-Start the backend server:
+Start the backend server.
 
 ```bash
 npm run dev
@@ -308,7 +262,7 @@ python -m venv .venv
 source .venv/bin/activate
 ```
 
-Install the dependencies using the optimizer's requirements file.
+Install the dependencies.
 
 ```bash
 pip install -r requirements.txt
@@ -321,8 +275,6 @@ HOST=127.0.0.1
 PORT=8000
 CORS_ORIGINS=*
 ```
-
-Set the Python module path and start the optimization service.
 
 **Windows PowerShell:**
 
@@ -376,8 +328,6 @@ Check the following health endpoints:
 | Database | `http://localhost:3000/api/db-health` |
 | Optimization Service | `http://localhost:8000/api/health` |
 
-All three services should be running successfully.
-
 ---
 
 ## 6. Testing & Validation
@@ -408,9 +358,8 @@ python -m pytest tests -q
 cd frontend
 
 npm run build
+```
 
----
-
-## License
+## 8. License
 
 This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
