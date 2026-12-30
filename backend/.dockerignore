@@ -1,0 +1,11 @@
+node_modules
+dist
+generated
+.env
+.env.*
+uploads/*
+!uploads/.gitkeep
+optimizer/__pycache__
+optimizer/**/__pycache__
+*.pyc
+*.log
