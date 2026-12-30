@@ -21,7 +21,7 @@ Instead of manually organizing hundreds of guests, the platform uses **Google OR
 
 ## 1. Live Demo & Screenshots
 
-🚧 **Live Demo:** Coming Soon
+🚀 **[Live Demo](https://shaadi-seater.vercel.app/)**
 
 ### Application Preview
 
