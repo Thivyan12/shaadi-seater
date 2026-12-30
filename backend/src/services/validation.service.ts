@@ -1,4 +1,5 @@
 import { getWorkspace } from "./workspace.service";
+import { checkOptimizerHealth } from "./optimizer-runner";
 
 type WorkspacePayload = Awaited<ReturnType<typeof getWorkspace>>;
 
@@ -253,11 +254,11 @@ export function evaluatePlanDiagnostics(
   // 7. Optimizer availability
   checks.push({
     code: "OPTIMIZER_SERVICE",
-    title: "Python OR-Tools optimizer",
+    title: "Embedded Python seating optimizer",
     status: optimizerReachable ? "PASS" : "WARN",
     detail: optimizerReachable
-      ? "Stateless OR-Tools optimizer service is healthy and reachable."
-      : "Python optimizer service is unreachable right now (required to run auto-generation).",
+      ? "Embedded Python seating optimizer is ready."
+      : "Embedded Python seating optimizer is unavailable (ensure Python 3 is installed or set PYTHON_BIN).",
   });
 
   const preOptimizeBlockers = checks.filter(
@@ -293,18 +294,6 @@ export function evaluatePlanDiagnostics(
 
 export async function validateWorkspace(rawId: string): Promise<ValidationReport> {
   const data = await getWorkspace(rawId);
-  const optimizerUrl = (process.env.OPTIMIZER_URL || "http://127.0.0.1:8000").replace(
-    /\/$/,
-    ""
-  );
-  let optimizerReachable = false;
-  try {
-    const res = await fetch(`${optimizerUrl}/api/health`, {
-      signal: AbortSignal.timeout(2500),
-    });
-    optimizerReachable = res.ok;
-  } catch {
-    optimizerReachable = false;
-  }
-  return evaluatePlanDiagnostics(data, optimizerReachable);
+  const health = await checkOptimizerHealth();
+  return evaluatePlanDiagnostics(data, health.ok);
 }

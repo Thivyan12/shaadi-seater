@@ -137,7 +137,7 @@ app.use(
 
     const status = Number(error.status) || 500;
     const safeMessage =
-      status >= 500
+      status === 500
         ? "An unexpected server error occurred. Please try again."
         : error.message || "Request failed.";
 

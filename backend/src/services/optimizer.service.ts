@@ -1,6 +1,5 @@
 import prisma from "../config/database";
-
-const optimizerUrl = (process.env.OPTIMIZER_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
+import { runEmbeddedOptimizer } from "./optimizer-runner";
 
 export type SeatSnapshot = {
   seat_id: number;
@@ -277,36 +276,20 @@ export async function generateAssignments(rawId: string, timeLimit = 30) {
 
   let optimizerResult: any = { status: "OPTIMAL", assignments: [], warnings: [], scores: {} };
   if (guests.length > 0) {
-    let response: Response;
-    try {
-      response = await fetch(`${optimizerUrl}/internal/optimize`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          arrangement_type: plan.arrangementType,
-          guests,
-          seats,
-          constraints: [],
-          separated_groups,
-          locked_unit_groups: lockedUnitGroups,
-          previous,
-          time_limit: timeLimit,
-          tables,
-        }),
-        signal: AbortSignal.timeout((timeLimit + 10) * 1000),
-      });
-    } catch {
-      throw Object.assign(
-        new Error("Optimizer service is unavailable. Start the Python optimizer on port 8000."),
-        { status: 502 }
-      );
-    }
-    if (!response.ok) {
-      throw Object.assign(new Error(`Optimizer returned HTTP ${response.status}.`), {
-        status: 502,
-      });
-    }
-    optimizerResult = await response.json();
+    optimizerResult = await runEmbeddedOptimizer(
+      {
+        arrangement_type: plan.arrangementType,
+        guests,
+        seats,
+        constraints: [],
+        separated_groups,
+        locked_unit_groups: lockedUnitGroups,
+        previous,
+        time_limit: timeLimit,
+        tables,
+      },
+      timeLimit
+    );
     if (!["OPTIMAL", "FEASIBLE"].includes(optimizerResult.status)) {
       return optimizerResult;
     }

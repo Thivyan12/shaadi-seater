@@ -45,3 +45,6 @@ htmlcov/
 # Runtime uploaded files
 backend/uploads/*
 !backend/uploads/.gitkeep
+
+# Database dumps
+shaadi_seater.dump

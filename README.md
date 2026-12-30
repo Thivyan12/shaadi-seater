@@ -127,11 +127,10 @@ Instead of manually organizing hundreds of guests, the platform uses **Google OR
 
 ## 4. System Architecture
 
-The application follows a modular architecture consisting of three independent services and a centralized database.
+The application follows a modular architecture with a unified backend service (Express API + embedded Python optimizer), a React frontend, and a centralized PostgreSQL database.
 
 - **Frontend:** React application responsible for user interactions, venue configuration, guest management, and seating visualization.
-- **Backend API:** Express.js handles business logic, validation, database operations, and communication between services.
-- **Optimization Service:** Python FastAPI exposes an optimization endpoint powered by Google OR-Tools CP-SAT.
+- **Backend API & Embedded Optimizer:** Express.js handles business logic, validation, database operations, and invokes the embedded Python seating optimizer (`backend/optimizer/cli.py`) directly via `child_process` stdin/stdout JSON (no separate FastAPI server or port `8000` required).
 - **Database:** PostgreSQL stores wedding plans, guests, venue configurations, seating assignments, and constraints.
 
 ### Architecture Diagram
@@ -144,11 +143,9 @@ flowchart LR
 
     C <-->|"Prisma ORM"| D[("PostgreSQL")]
 
-    C -->|"Optimization Request"| E["Optimization Service<br/>Python + FastAPI"]
+    C -->|"child_process stdin/stdout"| E["Embedded Optimizer<br/>backend/optimizer (Python 3)"]
 
-    E --> F["Google OR-Tools<br/>CP-SAT Solver"]
-
-    F -->|"Optimized Assignments"| C
+    E -->|"Optimized Assignments"| C
 
     C -->|"API Response"| B
 ```
@@ -187,7 +184,7 @@ docker compose up -d
 
 This starts a PostgreSQL container on port `5432`.
 
-### Step 3: Configure the Backend
+### Step 3: Configure the Backend (API + Embedded Optimizer)
 
 Navigate to the backend directory.
 
@@ -204,12 +201,15 @@ DATABASE_URL="postgresql://shaadi:YOUR_PASSWORD@localhost:5432/shaadi_seating_so
 
 PORT=3000
 
-OPTIMIZER_URL="http://127.0.0.1:8000"
+# Optional: override Python 3 executable path if not on PATH
+# PYTHON_BIN="python"
 
 CORS_ORIGINS="http://localhost:5173,http://127.0.0.1:5173"
 
 NODE_ENV="development"
 ```
+
+No Python virtual environment or `pip install` is required — the embedded optimizer under `backend/optimizer/` uses only the Python 3 standard library by default.
 
 Generate Prisma Client and apply database migrations.
 
@@ -225,67 +225,13 @@ Start the backend server.
 npm run dev
 ```
 
-Backend API:
+Backend API (with embedded optimizer):
 
 ```text
 http://localhost:3000
 ```
 
-### Step 4: Configure the Optimization Service
-
-Open another terminal and navigate to the optimizer directory.
-
-```bash
-cd optimizer
-```
-
-Create and activate a Python virtual environment.
-
-**Windows:**
-
-```powershell
-python -m venv .venv
-
-.\.venv\Scripts\Activate.ps1
-```
-
-**Linux / macOS:**
-
-```bash
-python -m venv .venv
-
-source .venv/bin/activate
-```
-
-Install the dependencies.
-
-```bash
-pip install -r requirements.txt
-```
-
-Create an `.env` file inside the optimizer directory.
-
-```env
-HOST=127.0.0.1
-PORT=8000
-CORS_ORIGINS=*
-```
-
-**Windows PowerShell:**
-
-```powershell
-$env:PYTHONPATH = (Get-Location).Path
-
-uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
-```
-
-Optimization service:
-
-```text
-http://localhost:8000
-```
-
-### Step 5: Configure the Frontend
+### Step 4: Configure the Frontend
 
 Open another terminal and navigate to the frontend directory.
 
@@ -313,7 +259,7 @@ Frontend application:
 http://localhost:5173
 ```
 
-### Step 6: Verify the Application
+### Step 5: Verify the Application
 
 Check the following health endpoints:
 
@@ -321,13 +267,13 @@ Check the following health endpoints:
 |---|---|
 | Backend API | `http://localhost:3000/api/health` |
 | Database | `http://localhost:3000/api/db-health` |
-| Optimization Service | `http://localhost:8000/api/health` |
+| Embedded Optimizer | Checked via `POST http://localhost:3000/api/workspace/:id/validate` |
 
 ---
 
 ## 6. Testing & Validation
 
-The project includes tests for backend functionality, optimization logic, and frontend build validation.
+The project includes tests for backend functionality, embedded optimization logic, and frontend build validation.
 
 ### Backend Tests
 
@@ -336,15 +282,13 @@ cd backend
 
 npm run build
 
-npx tsx --test tests/guest-parser.test.ts tests/comparison.test.ts tests/validation-export.test.ts
+npx tsx --test tests/guest-parser.test.ts tests/comparison.test.ts tests/validation-export.test.ts tests/optimizer-runner.test.ts
 ```
 
-### Optimization Service Tests
+### Embedded Optimizer Tests
 
 ```bash
-cd optimizer
-
-python -m pytest tests -q
+python -m unittest discover -s backend/optimizer/tests -v
 ```
 
 ### Frontend Build
